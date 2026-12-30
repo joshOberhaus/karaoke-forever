@@ -23,25 +23,17 @@ Both containers run on a shared Docker network and communicate via HTTP. This is
    git submodule update --init --recursive
    ```
 
-2. **Set up environment variables:**
-   ```bash
-   cp .env.example .env
-   # Edit .env and add your Genius API key (optional, for lyrics fetching)
-   # Get a free API key from: https://genius.com/api-clients
-   ```
-
-3. **Create required directories:**
+2. **Create required directories:**
    ```bash
    mkdir -p media/karaoke data
    ```
 
-4. **Start the services:**
+3. **Start the services:**
    ```bash
-   source .env  # Load environment variables
    docker compose up -d
    ```
 
-5. **Access Karaoke Forever:**
+4. **Access Karaoke Forever:**
    - Open your browser to `http://localhost:8090`
    - Create an admin account and start using the app
 
@@ -60,23 +52,15 @@ Service for automatic vocal removal and word-level lyrics alignment. Requires 13
 
 ## Configuration
 
-### Environment Variables
+### Lyrics
 
-Create a `.env` file from `.env.example`:
-
-```bash
-# Genius API key for fetching lyrics (optional but recommended)
-# Get free key from: https://genius.com/api-clients
-export GENIUS_API=your_genius_api_key_here
-```
-
-The `.env` file is not tracked in git for security reasons.
+Lyrics are looked up on [LRCLIB](https://lrclib.net), which needs no account or API key.
 
 ### Volumes
 
 - `./media` - Place your karaoke media files here
 - `./media/karaoke` - Output directory for generated karaoke files (from AutoLyrixAlignService)
-- `./data` - Persistent storage for Karaoke Forever database and configuration
+- `./data` - Persistent storage: the database, logs, processed YouTube songs (`songs/`) and the Spleeter model (`pretrained_models/`). Back this folder up.
 
 ### Docker Compose Customization
 
@@ -95,9 +79,8 @@ Edit `docker-compose.yml` to:
 5. Optionally add yt-dlp options (e.g., for proxy/cookie support)
 
 ### Automatic Lyrics Alignment
-1. Configure the Genius API key in `.env`
-2. In Karaoke Forever, when downloading from YouTube, select "Align lyrics" option
-3. The service will automatically remove vocals and align lyrics to the music
+1. In Karaoke Forever, when downloading from YouTube, select "Align lyrics" option
+2. The service will automatically remove vocals and align lyrics to the music
 
 ## System Requirements
 
@@ -129,8 +112,8 @@ docker compose up -d --build
 # Force rebuild (clear cache)
 docker compose build --no-cache && docker compose up -d
 
-# Remove all data (warning: deletes database)
-docker compose down -v
+# Remove the containers (data in ./data is kept)
+docker compose down
 ```
 
 ## Troubleshooting
@@ -157,19 +140,13 @@ git submodule update --init --recursive
 ```
 
 ### Database reset between rebuilds
-The database persists in `./data` volume and should not be lost on rebuilds. If it is:
-```bash
-# Verify volume exists
-docker volume ls | grep karaoke-forever
-
-# Manually restore from backups if needed
-```
+The database is `./data/database.sqlite3` and is kept on rebuilds. If it isn't there, check that
+`KF_SERVER_PATH_DATA` in `docker-compose.yml` points to the folder `./data` is mounted on.
 
 ## File Structure
 
 ```
 karaoke-forever/
-├── .env.example              # Environment variables template
 ├── .gitignore               # Git ignore rules
 ├── Dockerfile               # Main Karaoke Forever container
 ├── docker-compose.yml       # Container orchestration

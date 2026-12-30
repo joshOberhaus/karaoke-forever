@@ -27,6 +27,7 @@ class YouTubeIdentify extends React.Component {
     this.state = {
       loading: true,
       error: false,
+      lookupError: '',
       manual: false,
       added: false,
       songs: [],
@@ -65,6 +66,7 @@ class YouTubeIdentify extends React.Component {
       .then((response) => {
         this.setState({
           songs:response.songs,
+          lookupError: response.error || '',
           lyrics:response.lyrics,
           loading:false,
           artist: response.artist,
@@ -242,8 +244,11 @@ class YouTubeIdentify extends React.Component {
           height:this.props.ui.innerHeight,
         }}>
           <div className={styles.info}>
-            <strong>Help!</strong> Enter the correct artist and song title to help us find this song.
+            <strong>Help!</strong> {this.state.lookupError
+              ? 'We couldn\'t look up the lyrics. Try again, or enter them yourself.'
+              : 'Enter the correct artist and song title to help us find this song.'}
           </div>
+          {this.state.lookupError && <div className={styles.error}>{this.state.lookupError}</div>}
           <label className={styles.label}>
             Artist
             <input type='text'

@@ -13,9 +13,14 @@ services:
       - ./media:/media
       # Persist database and configuration
       - ./data:/root/.config/Karaoke Forever Server
+      # Persist processed YouTube songs and the vocal separation model
+      - ./data/songs:/usr/src/app/tmp
+      - ./data/pretrained_models:/usr/src/app/pretrained_models
     environment:
       # Optional: Set environment variables as needed
       - NODE_ENV=production
+      # Keep the database in the persisted ./data directory
+      - KF_SERVER_PATH_DATA=/root/.config/Karaoke Forever Server
     restart: unless-stopped
     depends_on:
       - karaokeer
@@ -37,8 +42,6 @@ services:
       - ./media/karaoke:/media/karaoke
     environment:
       - KARAOKE_OUTPUT=/media/karaoke
-      # Genius API key for lyrics
-      - GENIUS_API=${GENIUS_API}
     restart: unless-stopped
     networks:
       - karaoke-network

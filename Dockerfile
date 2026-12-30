@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y \
 # Install spleeter via pip (using --break-system-packages for Docker)
 RUN pip3 install --no-cache-dir --break-system-packages spleeter
 
+# JavaScript runtime that yt-dlp needs to extract all YouTube formats
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 # Create app directory
 WORKDIR /usr/src/app
 
@@ -37,7 +40,7 @@ RUN mkdir -p /media
 EXPOSE 3000
 
 # Set up cron job for daily youtube update, prevent API breaking
-RUN echo "0 5 * * * cd /usr/src/app && npm run youtube-update >> /var/log/youtube-update.log 2>&1" | crontab -
+RUN echo "0 5 * * * export PATH=/usr/local/bin:/usr/bin:/bin; cd /usr/src/app && npm run youtube-update >> /var/log/youtube-update.log 2>&1" | crontab -
 
 # Create startup script
 RUN echo '#!/bin/bash\n\

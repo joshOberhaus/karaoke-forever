@@ -7,7 +7,8 @@ const Prefs = require('../Prefs')
 const DateTime = require('../lib/DateTime')
 const youtubesearchapi = require("youtube-search-api");
 const getArtistTitle = require('get-artist-title')
-const Genius = require('genius-lyrics')
+const Lyrics = require('./Lyrics')
+const log = require('../lib/Log').getLogger(`server[${process.pid}]`)
 
 // lists underlying media for a given song
 router.get('/song/:songId', async (ctx, next) => {
@@ -132,16 +133,10 @@ router.post('/youtubeidentify', async (ctx, next) => {
   let [artist, title] = getArtistTitle(ctx.request.body.video.title, {
     defaultArtist: ctx.request.body.video.channel
   })
-  const parts = []
 
   // but overwrite what we just did with any supplied artist or title
   if (ctx.request.body.artist !== undefined) artist = ctx.request.body.artist
   if (ctx.request.body.title !== undefined) title = ctx.request.body.title
-
-  // join them back together in a standard "Artist - Title" form.
-  if (artist) parts.push(artist)
-  if (title) parts.push(title)
-  const query = parts.join(' - ')
 
   ctx.body = {
     artist: artist,
@@ -155,55 +150,29 @@ router.post('/youtubeidentify', async (ctx, next) => {
     return
   }
 
+  let songs
+
   try {
-    // search for this artist/title on Genius...
-    const Client = new Genius.Client()
-    let songs = await Client.songs.search(query)
-
-    // remove circular references...
-    ctx.body.songs = await Promise.all(songs.map(async (song) => {
-      const lyrics = await song.lyrics()
-
-      return {
-        id: song.id,
-        title: song.title,
-        artist: {
-          id: song.artist.id,
-          name: song.artist.name,
-        },
-        lyrics: lyrics
-      }
-    }))
-
-    // if a songID was provided, pick out just that song
-    // it would be nice to search Genius just for that ID, but this would require a key
-    if (ctx.request.body.songID) {
-      ctx.body.songs = ctx.body.songs.filter((song) => {
-        return (song.id === ctx.request.body.songID)
+    songs = ctx.request.body.songID
+      ? [await Lyrics.get(ctx.request.body.songID)]
+      : await Lyrics.search({
+        artist,
+        title,
+        duration: DateTime.durationToSeconds(ctx.request.body.video.duration),
       })
-    }
-
-    // if only one song was found (or a songID was provided), get the lyrics for it immediately...
-    if (ctx.body.songs.length === 1) {
-      try {
-        ctx.body.artist = ctx.body.songs[0].artist.name
-        ctx.body.title = ctx.body.songs[0].title
-        ctx.body.lyrics = await ctx.body.songs[0].lyrics
-        // remove song part identifier lines like [Chorus]...
-        // ctx.body.lyrics = ctx.body.lyrics.replace(/^\[.*\]\n/mg, '') // don't really need to do this anymore, as the server handles it. could add an option to do this, though
-      } catch (err) {
-        /* just ignore and return empty lyrics */
-      }
-    }
   } catch (err) {
-    if (err.message === 'No result was found') {
-      ctx.body = {
-        artist: artist,
-        title: title,
-        songs: [],
-        lyrics: ''
-      }
-    }
+    log.error('Lyrics lookup failed for "%s - %s": %s', artist, title, err.message)
+    ctx.body.error = `Lyrics lookup failed (LRCLIB: ${err.message})`
+    return
+  }
+
+  ctx.body.songs = songs
+
+  // if only one song was found (or a songID was provided), use it immediately...
+  if (songs.length === 1) {
+    ctx.body.artist = songs[0].artist.name
+    ctx.body.title = songs[0].title
+    ctx.body.lyrics = songs[0].lyrics
   }
 })
 
